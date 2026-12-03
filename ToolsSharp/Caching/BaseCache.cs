@@ -5,9 +5,8 @@ namespace ToolsSharp.Caching
 	/// <summary>
 	/// Base implementation
 	/// </summary>
-	/// <typeparam name="T"></typeparam>
 	/// <typeparam name="TList"></typeparam>
-	public abstract class BaseCache<T, TList> : ICache<T, TList>
+	public abstract class BaseCache<TList> : ICache<TList>
 		where TList : IIdentifiable
 	{
 		private DateTime _lastListItemsUpdate = DateTime.MinValue;
@@ -15,6 +14,58 @@ namespace ToolsSharp.Caching
 		private readonly TimeSpan _listItemLifespan;
 		private readonly SemaphoreSlim _listMut = new SemaphoreSlim(1);
 
+		/// <summary>
+		/// Main Constructor
+		/// </summary>
+		/// <param name="listItemLifetime"></param>
+		public BaseCache(TimeSpan listItemLifetime)
+		{
+			_listItemLifespan = listItemLifetime;
+		}
+
+		/// <summary>
+		/// Get all "list" items
+		/// </summary>
+		/// <returns></returns>
+		public async Task<List<TList>> GetAll()
+		{
+			await CheckAndUpdateListCache();
+			return new List<TList>(_listItems);
+		}
+
+		private async Task CheckAndUpdateListCache()
+		{
+			if (DateTime.UtcNow > _lastListItemsUpdate + _listItemLifespan)
+			{
+				await _listMut.WaitAsync();
+				if (!(DateTime.UtcNow > _lastListItemsUpdate + _listItemLifespan))
+				{
+					_listMut.Release();
+					return;
+				}
+
+				_listItems = await GetListItems();
+
+				_lastListItemsUpdate = DateTime.UtcNow;
+				_listMut.Release();
+			}
+		}
+
+		/// <summary>
+		/// Method to get all "list" items
+		/// </summary>
+		/// <returns></returns>
+		protected abstract Task<List<TList>> GetListItems();
+	}
+
+	/// <summary>
+	/// Base implementation
+	/// </summary>
+	/// <typeparam name="T"></typeparam>
+	/// <typeparam name="TList"></typeparam>
+	public abstract class BaseCache<T, TList> : BaseCache<TList>
+		where TList : IIdentifiable
+	{
 		private readonly ConcurrentDictionary<Guid, CacheItem> _items = new ConcurrentDictionary<Guid, CacheItem>();
 		private readonly TimeSpan _itemLifespan;
 
@@ -23,10 +74,9 @@ namespace ToolsSharp.Caching
 		/// </summary>
 		/// <param name="itemLifespan"></param>
 		/// <param name="listItemLifetime"></param>
-		public BaseCache(TimeSpan itemLifespan, TimeSpan listItemLifetime)
+		public BaseCache(TimeSpan itemLifespan, TimeSpan listItemLifetime) : base(listItemLifetime)
 		{
 			_itemLifespan = itemLifespan;
-			_listItemLifespan = listItemLifetime;
 		}
 
 		/// <summary>
@@ -83,39 +133,6 @@ namespace ToolsSharp.Caching
 			}
 		}
 
-		/// <summary>
-		/// Get all "list" items
-		/// </summary>
-		/// <returns></returns>
-		public async Task<List<TList>> GetAll()
-		{
-			await CheckAndUpdateListCache();
-			return new List<TList>(_listItems);
-		}
-
-		private async Task CheckAndUpdateListCache()
-		{
-			if (DateTime.UtcNow > _lastListItemsUpdate + _listItemLifespan)
-			{
-				await _listMut.WaitAsync();
-				if (!(DateTime.UtcNow > _lastListItemsUpdate + _listItemLifespan))
-				{
-					_listMut.Release();
-					return;
-				}
-
-				_listItems = await GetListItems();
-
-				_lastListItemsUpdate = DateTime.UtcNow;
-				_listMut.Release();
-			}
-		}
-
-		/// <summary>
-		/// Method to get all "list" items
-		/// </summary>
-		/// <returns></returns>
-		protected abstract Task<List<TList>> GetListItems();
 		/// <summary>
 		/// Method to get a single "normal" item
 		/// </summary>
