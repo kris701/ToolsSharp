@@ -2,7 +2,7 @@
 using Microsoft.OpenApi;
 using Swashbuckle.AspNetCore.SwaggerGen;
 
-namespace Helvion.CargoBI.API.Filters
+namespace ToolsSharp.Filters
 {
 	/// <summary>
 	/// Filter to visibly show what methods are accessible in Swagger
