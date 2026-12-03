@@ -63,7 +63,7 @@ namespace ToolsSharp.Caching
 	/// </summary>
 	/// <typeparam name="T"></typeparam>
 	/// <typeparam name="TList"></typeparam>
-	public abstract class BaseCache<T, TList> : BaseCache<TList>
+	public abstract class BaseCache<T, TList> : BaseCache<TList>, ICache<T,TList>
 		where TList : IIdentifiable
 	{
 		private readonly ConcurrentDictionary<Guid, CacheItem> _items = new ConcurrentDictionary<Guid, CacheItem>();
